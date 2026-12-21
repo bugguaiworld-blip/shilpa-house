@@ -67,6 +67,7 @@ textarea{width:100%;min-height:60px}
 .ana h3{margin:0 0 4px;font-size:14px}
 .ana ul{margin:0;padding-left:18px}.ana li{margin-bottom:3px}
 .ana .g li::marker{color:var(--good)}.ana .b li::marker{color:var(--bad)}
+.ana .pc.good::marker{color:var(--good)}.ana .pc.warn::marker{color:var(--warn)}.ana .pc.bad::marker{color:var(--bad)}
 .kv{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:14px}.kv b{color:var(--mut);font-weight:600}
 .tier{display:inline-block;font-size:10px;font-weight:700;border-radius:4px;padding:0 4px;margin-right:4px;border:1px solid;vertical-align:1px}
 .tier.OFFICIAL{color:var(--good);border-color:var(--good)}.tier.CREDIBLE{color:var(--acc);border-color:var(--acc)}.tier.UNVERIFIED{color:var(--warn);border-color:var(--warn)}
@@ -115,7 +116,7 @@ const DEF={tab:"active",q:"",budget:"2.5",km:"10",builder:"all",type:"all",carpe
 function setRole(r){BOOT.role=r;owner=r==="owner";buyer=r==="buyer";TABS=buyer?BUYER_TABS:OWNER_TABS;DEF.tab=TABS[0][0];SLOT="shilpa-filters-"+r}
 function readKey(){const m=/[#&]k=([A-Za-z0-9_-]+)/.exec(location.hash);let k=m?m[1]:"";
   try{if(k)localStorage.setItem("shilpa-key",k);else k=localStorage.getItem("shilpa-key")||""}catch(e){}return k}
-let projects=[],notes={},analysis={},mine={},openA=new Set(),F={...DEF},shown=60,open=new Set(),armed=false,adding=false,pending=0;
+let projects=[],notes={},analysis={},autoKeys=new Set(),autoInfo={},autoAsked=new Set(),mine={},openA=new Set(),F={...DEF},shown=60,open=new Set(),armed=false,adding=false,pending=0;
 
 const $=id=>document.getElementById(id);
 const el=(tag,attrs={},...kids)=>{const n=document.createElement(tag);
@@ -306,6 +307,23 @@ function connectPanel(c){
   const hubs=(c.hubs||[]).length?el("div",{class:"hubs"},...c.hubs.flatMap(([n,d])=>[el("span",{},n),el("span",{},d)])):null;
   return el("div",{},el("h3",{},"Connectivity"),kv,hubs?el("div",{style:"margin-top:8px"},el("div",{class:"phase"},"Key places (road distance, estimate)"),hubs):null,
     c.note?el("div",{class:"phase",style:"margin-top:6px"},tiered(c.note)):null)}
+const NEARLABEL=[["hospital","Nearest hospital"],["bighospital","Larger hospitals"],["pharmacy","Pharmacy"],["school","Schools"],["mall","Malls"],["supermarket","Supermarkets"],["bus","Bus stop"],["rail","Railway"],["office","Big employers"]];
+function areaPanel(p,a){
+  const bandText=a.band==="unknown"?"Location unknown":a.band===">20"?"Beyond 20 km":"Within "+a.band+" km";
+  const paper=el("div",{},el("h3",{},"K-RERA paper check"),el("ul",{},...(a.paper||[]).map(l=>el("li",{class:"pc "+l.k},tiered(l.t)))));
+  const kvItems=[];
+  if(a.near)for(const [k,l] of NEARLABEL){const v=a.near[k];if(v&&v.length)kvItems.push(el("b",{},l),
+    el("span",{},v.map(([n,d])=>n+" ~"+d+" km").join(" · ")+(k==="hospital"&&a.emergency&&a.emergency.length?" (emergency listed: "+a.emergency.join(", ")+")":"")))}
+  if(a.flood&&a.flood.length)kvItems.push(el("b",{},"Flood hint"),el("span",{},a.flood.map(([n,d])=>n+" ~"+d+" km").join(" · ")+(a.flood.some(f=>f[1]<=0.5)?" (very close: ask about flooding)":"")));
+  const near=kvItems.length?el("div",{},el("h3",{},"Around the project (road km, estimate)"),el("div",{class:"kv"},...kvItems),
+    a.note?el("div",{class:"phase",style:"margin-top:6px"},tiered(a.note)):null):(a.note?el("div",{class:"phase"},a.note):null);
+  return el("div",{class:"ana"},el("div",{class:"hint"},"Area info (automatic, from public K-RERA and map data, no price) · "+bandText),paper,analysis[p.key]?null:connectPanel(a.connect),near)}
+function areaBox(p){
+  if(!autoKeys.has(p.key))return null;
+  const a=autoInfo[p.key];
+  if(a)return areaPanel(p,a);
+  if(!autoAsked.has(p.key)){autoAsked.add(p.key);call("getAuto",out=>{autoInfo[p.key]=out||{paper:[],note:"No area info for this project."};render()},()=>autoAsked.delete(p.key),p.key)}
+  return el("div",{class:"phase"},"Loading area info...")}
 function analysisPanel(p,a){
   const pr=a.price||{},f=fit(a);
   const kv=el("div",{class:"kv"},el("b",{},"Asking price"),tiered(pr.asking||"Not found"),
@@ -403,7 +421,7 @@ function details(p,d,x){
     input("note",{tag:"textarea",placeholder:"Notes (the buyer sees them only if shortlisted)"})]:[];
   const phases=p.added?[]:p.phases.map(a=>el("div",{class:"phase"},[a.name,a.rera,a.km===null?"distance unknown":a.km+" km","delivery "+(a.date||"?"),"units "+a.units,"land "+a.acres+" acres",
       "water: "+a.water,"approval: "+a.authority,"land case: "+a.litigation,"complaints: "+a.complaints+(a.expired?" · RERA EXPIRED":"")].join(" · ")));
-  return el("div",{class:"det"},...edit,el("div",{class:"row"},map,p.added?null:link("RERA portal","https://rera.karnataka.gov.in/viewAllProjects")),...phases);
+  return el("div",{class:"det"},...edit,el("div",{class:"row"},map,p.added?null:link("RERA portal","https://rera.karnataka.gov.in/viewAllProjects")),...phases,areaBox(p));
 }
 
 const EMPTY={res:"Nothing researched yet.",out:"Nothing ruled out yet.",picks:"No picks from us yet. You can look around in Browse all.",open:"Nothing waiting for your answer.",
@@ -426,7 +444,7 @@ function start(){sync("Loading...");call("load",json=>{const data=JSON.parse(jso
     if(buyer||!TABS.some(([k])=>k===F.tab))F.tab=DEF.tab;
     budgetBox();header();ready=true;
     document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!pending&&projects.length&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))refresh()})}
-  projects=data.projects;notes=data.notes;analysis=data.analysis||{};mine=data.state;sync("Up to date");filters();render()},null)}
+  projects=data.projects;notes=data.notes;analysis=data.analysis||{};autoKeys=new Set(data.autoKeys||[]);mine=data.state;sync("Up to date");filters();render()},null)}
 
 $("more").onclick=()=>{shown+=60;render()};
 themeStart();
