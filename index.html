@@ -321,6 +321,7 @@ function areaPanel(p,a){
   const seen=h?el("div",{class:"seenprice"},el("h3",{},"Price seen online (not verified, only on your link)"),
     el("ul",{},...h.lines.map(x=>{const n=link(x.src,/^https:\/\//.test(x.url)?x.url:"#","");n.target="_blank";
       return el("li",{},el("span",{class:"tier "+x.tier},x.tier)," "+x.t+" · ",n)})),
+    h.warn?el("div",{class:"note"},h.warn):null,
     el("div",{class:"phase"},"Read from web pages on "+h.date+". Asking prices, not used by the budget box. Ask the builder before trusting it.")):null;
   return el("div",{class:"ana"},el("div",{class:"hint"},"Area info (automatic, from public K-RERA and map data"+(h?"":", no price")+") · "+bandText),seen,paper,analysis[p.key]?null:connectPanel(a.connect),near)}
 function areaBox(p){
