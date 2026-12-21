@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Shilpa House">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
+<title>Shilpa House</title>
+<!-- No web manifest on purpose: "Add to Home Screen" must keep the part after # (the personal key). -->
+<style>
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#f5f6f8}
+@media (prefers-color-scheme:dark){html,body{background:#14171c}}
+iframe{border:0;width:100%;height:100%;display:block}
+p{font:16px/1.5 system-ui,sans-serif;color:#667085;padding:24px;margin:0}
+</style>
+</head>
+<body>
+<script>
+"use strict";
+(function () {
+  var APP = "https://script.google.com/macros/s/AKfycbyqizZzHsru0DAc_OP75rWRpPmsUPFLEtkT6e_tuOfJUMHTRWRdrT4xjoQeOFlLk7QqNQ/exec";
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  function show() {
+    var found = /[#&]k=([A-Za-z0-9_-]+)/.exec(location.hash);
+    var key = found ? found[1] : store.get("shilpa-key");
+    if (!key) {
+      document.body.innerHTML = "<p>This link is not complete. Please open the full link that was sent to you.</p>";
+      return;
+    }
+    if (found) store.set("shilpa-key", key);
+    var filters = store.get("shilpa-filters");
+    var frame = document.createElement("iframe");
+    // Chrome / Edge: load the board without Google logins, which otherwise break it with several accounts.
+    // Safari ignores this and already blocks third-party cookies itself.
+    frame.setAttribute("credentialless", "");
+    frame.title = "Shilpa House";
+    frame.src = APP + "?k=" + encodeURIComponent(key) + (filters ? "&f=" + encodeURIComponent(filters) : "");
+    document.body.replaceChildren(frame);
+  }
+  // The board sends its filter choices here so they are remembered next time.
+  window.addEventListener("message", function (e) {
+    var d = e.data;
+    if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)) return;
+    if (d && typeof d.shilpaFilters === "string" && d.shilpaFilters.length < 600) store.set("shilpa-filters", d.shilpaFilters);
+  });
+  window.addEventListener("hashchange", show);
+  show();
+})();
+</script>
+</body>
+</html>
