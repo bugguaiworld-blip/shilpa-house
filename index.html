@@ -307,14 +307,14 @@ function connectPanel(c){
   const hubs=(c.hubs||[]).length?el("div",{class:"hubs"},...c.hubs.flatMap(([n,d])=>[el("span",{},n),el("span",{},d)])):null;
   return el("div",{},el("h3",{},"Connectivity"),kv,hubs?el("div",{style:"margin-top:8px"},el("div",{class:"phase"},"Key places (road distance, estimate)"),hubs):null,
     c.note?el("div",{class:"phase",style:"margin-top:6px"},tiered(c.note)):null)}
-const NEARLABEL=[["hospital","Nearest hospital"],["bighospital","Larger hospitals"],["pharmacy","Pharmacy"],["school","Schools"],["mall","Malls"],["supermarket","Supermarkets"],["bus","Bus stop"],["rail","Railway"],["office","Big employers"]];
+const NEARLABEL=[["hospital","Nearest hospital"],["bighospital","Larger hospitals"],["pharmacy","Pharmacy"],["school","Schools"],["mall","Malls"],["supermarket","Supermarkets"],["bus","Bus stop"],["rail","Railway"],["office","Big employers"],["roads","Main roads"]];
 function areaPanel(p,a){
   const bandText=a.band==="unknown"?"Location unknown":a.band===">20"?"Beyond 20 km":"Within "+a.band+" km";
   const paper=el("div",{},el("h3",{},"K-RERA paper check"),el("ul",{},...(a.paper||[]).map(l=>el("li",{class:"pc "+l.k},tiered(l.t)))));
   const kvItems=[];
   if(a.near)for(const [k,l] of NEARLABEL){const v=a.near[k];if(v&&v.length)kvItems.push(el("b",{},l),
     el("span",{},v.map(([n,d])=>n+" ~"+d+" km").join(" · ")+(k==="hospital"&&a.emergency&&a.emergency.length?" (emergency listed: "+a.emergency.join(", ")+")":"")))}
-  if(a.flood&&a.flood.length)kvItems.push(el("b",{},"Flood hint"),el("span",{},a.flood.map(([n,d])=>n+" ~"+d+" km").join(" · ")+(a.flood.some(f=>f[1]<=0.5)?" (very close: ask about flooding)":"")));
+  if(a.flood&&a.flood.length)kvItems.push(el("b",{},"Flood hint (straight line)"),el("span",{},a.flood.map(([n,d])=>n+" ~"+d+" km").join(" · ")+(a.flood.some(f=>f[1]<=0.3)?" (very close: ask about flooding)":"")));
   const near=kvItems.length?el("div",{},el("h3",{},"Around the project (road km, estimate)"),el("div",{class:"kv"},...kvItems),
     a.note?el("div",{class:"phase",style:"margin-top:6px"},tiered(a.note)):null):(a.note?el("div",{class:"phase"},a.note):null);
   return el("div",{class:"ana"},el("div",{class:"hint"},"Area info (automatic, from public K-RERA and map data, no price) · "+bandText),paper,analysis[p.key]?null:connectPanel(a.connect),near)}
