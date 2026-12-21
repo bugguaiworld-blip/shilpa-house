@@ -15,6 +15,8 @@
 <style>
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#f5f6f8}
 @media (prefers-color-scheme:dark){html,body{background:#14171c}}
+html[data-theme=light],html[data-theme=light] body{background:#f5f6f8}
+html[data-theme=dark],html[data-theme=dark] body{background:#14171c}
 iframe{border:0;width:100%;height:100%;display:block}
 p{font:16px/1.5 system-ui,sans-serif;color:#667085;padding:24px;margin:0}
 </style>
@@ -28,6 +30,10 @@ p{font:16px/1.5 system-ui,sans-serif;color:#667085;padding:24px;margin:0}
     get: function (k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
     set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   };
+  function paint(theme) {
+    if (theme === "light" || theme === "dark") document.documentElement.setAttribute("data-theme", theme);
+  }
+  var filterSlot = "shilpa-filters";
   function show() {
     var found = /[#&]k=([A-Za-z0-9_-]+)/.exec(location.hash);
     var key = found ? found[1] : store.get("shilpa-key");
@@ -36,20 +42,28 @@ p{font:16px/1.5 system-ui,sans-serif;color:#667085;padding:24px;margin:0}
       return;
     }
     if (found) store.set("shilpa-key", key);
-    var filters = store.get("shilpa-filters");
+    filterSlot = "shilpa-filters-" + key.slice(0, 8);
+    var filters = store.get(filterSlot);
+    var theme = store.get("shilpa-theme");
+    paint(theme);
     var frame = document.createElement("iframe");
     // Chrome / Edge: load the board without Google logins, which otherwise break it with several accounts.
     // Safari ignores this and already blocks third-party cookies itself.
     frame.setAttribute("credentialless", "");
     frame.title = "Shilpa House";
-    frame.src = APP + "?k=" + encodeURIComponent(key) + (filters ? "&f=" + encodeURIComponent(filters) : "");
+    frame.src = APP + "?k=" + encodeURIComponent(key) + (filters ? "&f=" + encodeURIComponent(filters) : "") +
+      (theme ? "&t=" + theme : "");
     document.body.replaceChildren(frame);
   }
-  // The board sends its filter choices here so they are remembered next time.
+  // The board sends its filter and light/dark choices here so they are remembered next time.
   window.addEventListener("message", function (e) {
     var d = e.data;
     if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)) return;
-    if (d && typeof d.shilpaFilters === "string" && d.shilpaFilters.length < 600) store.set("shilpa-filters", d.shilpaFilters);
+    if (d && typeof d.shilpaFilters === "string" && d.shilpaFilters.length < 600) store.set(filterSlot, d.shilpaFilters);
+    if (d && (d.shilpaTheme === "light" || d.shilpaTheme === "dark")) {
+      store.set("shilpa-theme", d.shilpaTheme);
+      paint(d.shilpaTheme);
+    }
   });
   window.addEventListener("hashchange", show);
   show();
