@@ -317,13 +317,23 @@ function areaPanel(p,a){
   if(a.flood&&a.flood.length)kvItems.push(el("b",{},"Flood hint (straight line)"),el("span",{},a.flood.map(([n,d])=>n+" ~"+d+" km").join(" · ")+(a.flood.some(f=>f[1]<=0.3)?" (very close: ask about flooding)":"")));
   const near=kvItems.length?el("div",{},el("h3",{},"Around the project (road km, estimate)"),el("div",{class:"kv"},...kvItems),
     a.note?el("div",{class:"phase",style:"margin-top:6px"},tiered(a.note)):null):(a.note?el("div",{class:"phase"},a.note):null);
-  return el("div",{class:"ana"},el("div",{class:"hint"},"Area info (automatic, from public K-RERA and map data, no price) · "+bandText),paper,analysis[p.key]?null:connectPanel(a.connect),near)}
+  const h=a.price_hint;
+  const seen=h?el("div",{class:"seenprice"},el("h3",{},"Price seen online (not verified, only on your link)"),
+    el("ul",{},...h.lines.map(x=>{const n=link(x.src,/^https:\/\//.test(x.url)?x.url:"#","");n.target="_blank";
+      return el("li",{},el("span",{class:"tier "+x.tier},x.tier)," "+x.t+" · ",n)})),
+    el("div",{class:"phase"},"Read from web pages on "+h.date+". Asking prices, not used by the budget box. Ask the builder before trusting it.")):null;
+  return el("div",{class:"ana"},el("div",{class:"hint"},"Area info (automatic, from public K-RERA and map data"+(h?"":", no price")+") · "+bandText),seen,paper,analysis[p.key]?null:connectPanel(a.connect),near)}
 function areaBox(p){
   if(!autoKeys.has(p.key))return null;
   const a=autoInfo[p.key];
   if(a)return areaPanel(p,a);
   if(!autoAsked.has(p.key)){autoAsked.add(p.key);call("getAuto",out=>{autoInfo[p.key]=out||{paper:[],note:"No area info for this project."};render()},()=>autoAsked.delete(p.key),p.key)}
   return el("div",{class:"phase"},"Loading area info...")}
+function visitPanel(v){
+  if(!v)return null;
+  const links=(v.links||[]).filter(([,u])=>/^https:\/\//.test(u)).map(([t,u])=>{const n=link(t,u);n.target="_blank";return n});
+  return el("div",{class:"visit"},el("h3",{},"Visit and floor plans"),el("div",{class:"row act"},...links),
+    el("div",{class:"phase",style:"margin-top:6px"},[v.where,v.phone].filter(Boolean).join(" · ")))}
 function analysisPanel(p,a){
   const pr=a.price||{},f=fit(a);
   const kv=el("div",{class:"kv"},el("b",{},"Asking price"),tiered(pr.asking||"Not found"),
@@ -331,7 +341,7 @@ function analysisPanel(p,a){
     el("b",{},"Budget check"),el("span",{},el("span",{class:"chip "+f},FITWORD[f]+" at "+cr(num(F.budget))),
       f==="over"&&pr.lo!=null?"  Over by "+cr(pr.lo-num(F.budget))+" at the lowest price.":""),
     ...(pr.calc?[el("b",{},"How we worked it out"),el("span",{},pr.calc)]:[]));
-  return el("div",{class:"ana"},el("div",{},el("h3",{},"Price"),kv),connectPanel(a.connect),
+  return el("div",{class:"ana"},el("div",{},el("h3",{},"Price"),kv),visitPanel(a.visit),connectPanel(a.connect),
     list_(a.good,"g","What is good"),list_(a.bad,"b","Problems and risks"),list_(a.facts,"","Facts"),
     list_(a.check,"","Still to check"),list_(warnings(p),"","K-RERA portal notes"),list_(a.sources,"","Sources (researched "+(a.date||"")+")"))}
 function guide(){
